@@ -480,6 +480,39 @@ class UpdateOperationResultTests(UpdateTabReadinessTests):
         self.assertTrue(self.tab.btn_update.isEnabled())
         self.assertEqual("✓", self.tab.entry_result_label.text())
 
+    def test_offline_during_kernel_preserves_flash_chain_and_busy_state(self):
+        with patch("update.QProcess", RecordingProcess):
+            self.start_update()
+            self.tab.bootloader_process.finished.emit(0, None)
+            self.tab.bootloader_process.finished.emit(0, None)
+            self.tab.clear_device_results()
+
+            self.assertTrue(self.tab.update_in_progress)
+            self.assertFalse(self.tab.btn_select_folder.isEnabled())
+            self.assertFalse(self.tab.btn_update.isEnabled())
+            for label in self.tab._result_labels.values():
+                self.assertEqual("", label.text())
+
+            self.tab.kernel_process.finished.emit(0, None)
+            self.assertEqual(
+                ["--slot", "all", "flash", "system", str(self.root / SYSTEM_IMAGE_NAME)],
+                self.tab.filesystem_process.started_with[1],
+            )
+            self.tab.filesystem_process.finished.emit(0, None)
+            self.assertFalse(self.tab.update_in_progress)
+            self.assertEqual("✓", self.tab.update_result_label.text())
+
+    def test_offline_during_kernel_still_reports_actual_flash_failure(self):
+        with patch("update.QProcess", RecordingProcess):
+            self.start_update()
+            self.tab.bootloader_process.finished.emit(0, None)
+            self.tab.bootloader_process.finished.emit(0, None)
+            self.tab.clear_device_results()
+            self.tab.kernel_process.finished.emit(1, None)
+        self.assertEqual("✗", self.tab.update_result_label.text())
+        self.assertFalse(self.tab.update_in_progress)
+        self.assertFalse(hasattr(self.tab, "filesystem_process"))
+
     def test_offline_during_adb_root_preserves_entry_step_and_timer(self):
         with patch("update.QProcess", RecordingProcess), patch(
             "update.QTimer.singleShot"

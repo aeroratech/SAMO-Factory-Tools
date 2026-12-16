@@ -151,6 +151,20 @@ class UpdateTab(QWidget):
             label.setStyleSheet("font-size: 24px; font-weight: bold;")
 
     def clear_device_results(self):
+        if self.update_in_progress:
+            # A monitor probe may fail while fastboot owns the USB transport.
+            # Clear the display without cancelling the active flash callbacks.
+            for label in self._result_labels.values():
+                label.clear()
+                label.setStyleSheet("font-size: 24px; font-weight: bold;")
+            self.fastboot_ready = False
+            self._update_controls()
+            self.btn_reboot.setEnabled(False)
+            self.append_update_log(
+                "Device monitor reported Offline during flashing; "
+                "waiting for the active fastboot command to finish."
+            )
+            return
         if self.entry_in_progress:
             # Temporary disconnects are expected during adb root and reboot.
             # Preserve the entry callbacks so Fastboot polling can continue.
