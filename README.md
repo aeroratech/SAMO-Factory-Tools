@@ -1,6 +1,8 @@
-# Factory Test Tool
+# SAMO Factory Tools
 
 Desktop GUI tool (PySide6) for SAMO (`qrb5165-rb5`) factory operations over `adb` and `fastboot`.
+
+Repository: [aeroratech/SAMO-Factory-Tools](https://github.com/aeroratech/SAMO-Factory-Tools).
 
 ## Overview
 
@@ -77,13 +79,19 @@ A global device status is shown above all four tabs:
 
 Notes:
 
-- `Update` is disabled until a fastboot device is detected.
+- The fixed `Update Package` area shows whether each required firmware file was found. All three files are mandatory.
+- `Update` is enabled only when all three firmware files are present and a Fastboot device is detected. Files are checked again before flashing.
+- Each action shows its result inside the button: green `✓` for success, red `✗` for failure, and blank before or during execution.
+- Entry clears all operation results; Update clears Update/Reboot; Reboot clears only its own result. Changing the firmware folder clears Update/Reboot results.
+- Offline clears operation icons. Temporary Offline reports during mode switching or flashing preserve the active workflow; its command result determines success or failure.
+- Background device probing pauses during flashing to avoid concurrent Fastboot access. The displayed global device status may remain unchanged until flashing finishes.
+- Any failed flash stage stops the chain. Update shows success only after all stages finish successfully.
 - `Reboot` is enabled after full update success (and can also be enabled after fastboot detection).
 
 ### Test Tab
 
 - Factory test actions are enabled only while the global status is `Online`.
-- Each action has a result indicator: blank means not run/currently running, green `✓` means the complete workflow passed, and red `✗` means it failed.
+- Each action has a result indicator inside the button: blank means not run/currently running, green `✓` means the complete workflow passed, and red `✗` means it failed.
 - Clicking an action clears that action's previous result; going Offline or entering Upgrade mode clears all results.
 - Dual Mode and Reset pass only after their camera-service restart succeeds. SDCard passes only after mount detection and the write/read/remove test succeed.
 - `Dual Mode Test` updates `CAM_DIS_MODE` to `"3"` in `/data/camera/cam_param.bin`, then restarts the `mav_client` camera service.

@@ -30,7 +30,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("SAMO Factory Tool")
+        self.setWindowTitle("SAMO Factory Tools")
         self.setWindowIcon(QIcon(str(resource_path("assets/app-icon.png"))))
         self.resize(600, 600)
 
