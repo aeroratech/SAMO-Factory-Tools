@@ -1,4 +1,5 @@
 import sys
+from threading import Lock
 from pathlib import Path
 
 from PySide6.QtWidgets import (
@@ -50,7 +51,8 @@ class MainWindow(QMainWindow):
 
         # create three pages
         self.tab_info = InfoTab()
-        self.tab_upgrade = UpdateTab()
+        device_command_lock = Lock()
+        self.tab_upgrade = UpdateTab(command_lock=device_command_lock)
         self.tab_test = TestTab()
         self.tab_settings = SettingsTab()
 
@@ -62,7 +64,7 @@ class MainWindow(QMainWindow):
 
         self._device_online = False
 
-        self.device_monitor = DeviceMonitorThread()
+        self.device_monitor = DeviceMonitorThread(command_lock=device_command_lock)
         self.device_monitor.status_changed.connect(self.update_device_status)
         self.device_monitor.start()
 

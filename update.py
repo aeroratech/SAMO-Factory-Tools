@@ -1,4 +1,6 @@
 import os
+import shutil
+from threading import Lock
 from datetime import datetime
 
 from PySide6.QtWidgets import (
@@ -24,10 +26,12 @@ SYSTEM_IMAGE_NAME = "qti-ubuntu-robotics-image-qrb5165-rb5-sysfs.ext4"
 
 
 class UpdateTab(QWidget):
-    def __init__(self):
+    def __init__(self, command_lock=None):
         super().__init__()
 
         self.process = None
+        self._command_lock = command_lock if command_lock is not None else Lock()
+        self._owns_command_lock = False
         self.firmware_ready = False
         self.fastboot_ready = False
         self.update_in_progress = False
@@ -208,6 +212,7 @@ class UpdateTab(QWidget):
         ))
 
     def _on_operation_error(self, operation, error):
+        self.append_update_log(f"{operation} process error: {error}")
         if error != QProcess.FailedToStart:
             return
         self.append_update_log(f"ERROR: Failed to start {operation} process.")
@@ -264,6 +269,9 @@ class UpdateTab(QWidget):
         self._update_controls()
 
     def _finish_update(self, passed=False):
+        if self._owns_command_lock:
+            self._command_lock.release()
+            self._owns_command_lock = False
         self._show_result("update", passed)
         self._set_update_in_progress(False)
 
@@ -376,6 +384,10 @@ class UpdateTab(QWidget):
     def on_bootloader_step_finished(self, exitCode=0, exitStatus=None):
         if not self.update_in_progress:
             return
+        self.append_update_log(
+            f"Fastboot ABL step {self.bootloader_step} exited: "
+            f"code={exitCode}, status={exitStatus}"
+        )
         if exitCode != 0 or exitStatus == QProcess.CrashExit:
             self.append_update_log("Bootloader update FAILED.")
             self._finish_update()
@@ -436,6 +448,7 @@ class UpdateTab(QWidget):
         )
 
     def on_kernel_finished(self, exitCode, exitStatus):
+        self.append_update_log(f"Fastboot Kernel exited: code={exitCode}, status={exitStatus}")
         if exitCode == 0 and exitStatus != QProcess.CrashExit:
             self.append_update_log("Kernel update SUCCESS.", True)
             # Always continue with filesystem update as part of the update flow
@@ -484,6 +497,7 @@ class UpdateTab(QWidget):
         )
 
     def on_filesystem_finished(self, exitCode, exitStatus):
+        self.append_update_log(f"Fastboot File System exited: code={exitCode}, status={exitStatus}")
         passed = exitCode == 0 and exitStatus != QProcess.CrashExit
         if passed:
             self.append_update_log("File system update SUCCESS.", True)
@@ -513,7 +527,15 @@ class UpdateTab(QWidget):
             self.append_update_log("ERROR: No Fastboot device detected.", True)
             return
 
+        if not self._command_lock.acquire(blocking=False):
+            self.append_update_log("Waiting for device monitor probe to finish...")
+            QTimer.singleShot(500, self._guard_callback("update", self.full_update))
+            return
+        self._owns_command_lock = True
         self._set_update_in_progress(True)
+        self.append_update_log(
+            f"Fastboot executable: {shutil.which('fastboot') or 'fastboot (not found in PATH)'}"
+        )
         self.append_update_log("Starting FULL UPDATE (Bootloader + Kernel + File System)...", True)
         self.btn_reboot.setEnabled(False)
         self.btn_update.setEnabled(False)

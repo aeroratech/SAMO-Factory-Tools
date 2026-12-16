@@ -1,4 +1,5 @@
 import unittest
+from threading import Lock
 
 from device_monitor import DeviceMonitorThread, probe_device_status
 
@@ -29,6 +30,21 @@ class DeviceStatusProbeTests(unittest.TestCase):
 
 
 class DeviceMonitorThreadTests(unittest.TestCase):
+    def test_monitor_skips_probe_while_flash_owns_device(self):
+        command_lock = Lock()
+        calls = []
+        monitor = DeviceMonitorThread(
+            command_lock=command_lock,
+            run_command=lambda *args: calls.append(args) or "SERIAL\tfastboot\n",
+        )
+        monitor.poll_status()
+        calls.clear()
+        with command_lock:
+            self.assertEqual("Upgrade", monitor.poll_status())
+            self.assertEqual([], calls)
+        monitor.poll_status()
+        self.assertEqual([("fastboot", ["devices"])], calls)
+
     def test_poll_emits_only_when_status_changes(self):
         outputs = {"fastboot": "", "adb": "device\n"}
         statuses = []

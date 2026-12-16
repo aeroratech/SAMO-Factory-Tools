@@ -1,4 +1,5 @@
 from PySide6.QtCore import QProcess, QThread, Signal
+from threading import Lock
 
 
 def probe_device_status(run_command):
@@ -17,12 +18,13 @@ def probe_device_status(run_command):
 class DeviceMonitorThread(QThread):
     status_changed = Signal(str)
 
-    def __init__(self, interval=2, run_command=None):
+    def __init__(self, interval=2, run_command=None, command_lock=None):
         super().__init__()
         self.interval = interval
         self._run_command = run_command or self._execute_command
         self._running = True
         self._last_status = None
+        self._command_lock = command_lock if command_lock is not None else Lock()
 
     @staticmethod
     def _execute_command(program, arguments):
@@ -41,7 +43,12 @@ class DeviceMonitorThread(QThread):
         )
 
     def poll_status(self):
-        status = probe_device_status(self._run_command)
+        if not self._command_lock.acquire(blocking=False):
+            return self._last_status
+        try:
+            status = probe_device_status(self._run_command)
+        finally:
+            self._command_lock.release()
         if status != self._last_status:
             self.status_changed.emit(status)
             self._last_status = status

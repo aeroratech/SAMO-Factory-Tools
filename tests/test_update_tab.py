@@ -389,6 +389,7 @@ class UpdateOperationResultTests(UpdateTabReadinessTests):
     def test_full_chain_shows_success_only_after_filesystem_finishes(self):
         with patch("update.QProcess", RecordingProcess):
             self.start_update()
+            self.assertTrue(self.tab._command_lock.locked())
             self.tab.bootloader_process.finished.emit(0, None)
             self.tab.bootloader_process.finished.emit(0, None)
             self.tab.kernel_process.finished.emit(0, None)
@@ -397,6 +398,25 @@ class UpdateOperationResultTests(UpdateTabReadinessTests):
         self.assertEqual("✓", self.tab.update_result_label.text())
         self.assertIn("green", self.tab.update_result_label.styleSheet())
         self.assertFalse(self.tab.update_in_progress)
+        self.assertFalse(self.tab._command_lock.locked())
+
+    def test_flash_waits_for_existing_monitor_probe_without_blocking_ui(self):
+        self.create_package()
+        self.tab.set_update_folder(str(self.root))
+        self.detect_fastboot()
+        with patch("update.QProcess", RecordingProcess), patch(
+            "update.QTimer.singleShot"
+        ) as timer:
+            with self.tab._command_lock:
+                self.tab.full_update()
+                self.assertEqual([], RecordingProcess.instances)
+                pending_start = timer.call_args.args[1]
+            pending_start()
+        self.assertTrue(self.tab.update_in_progress)
+        self.assertEqual(
+            ("fastboot", ["flash", "abl_a", str(self.root / ABL_IMAGE_NAME)]),
+            self.tab.bootloader_process.started_with,
+        )
 
     def test_bootloader_failure_stops_chain(self):
         with patch("update.QProcess", RecordingProcess):
@@ -406,6 +426,7 @@ class UpdateOperationResultTests(UpdateTabReadinessTests):
         self.assertIn("red", self.tab.update_result_label.styleSheet())
         self.assertEqual(1, len(RecordingProcess.instances))
         self.assertFalse(self.tab.update_in_progress)
+        self.assertFalse(self.tab._command_lock.locked())
 
     def test_kernel_and_filesystem_failure_show_cross(self):
         for stage in ("kernel", "filesystem"):
