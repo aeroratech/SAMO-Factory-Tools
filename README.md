@@ -112,12 +112,15 @@ Notes:
 pyinstaller \
   --onefile \
   --windowed \
+  --name samo-factory-tools \
   --icon assets/app-icon.ico \
   --add-data "assets/app-icon.png:assets" \
   main.py
 ```
 
-Output is generated under `dist/`.
+Local builds produce `dist/samo-factory-tools` (`dist/samo-factory-tools.exe` on Windows).
+The GitHub Actions Windows package is `samo-factory-tools-<version>-windows-package.zip`
+and contains `samo-factory-tools-<version>.exe`.
 
 On Windows PowerShell, use `;` instead of `:` in the `--add-data`
 value: `"assets/app-icon.png;assets"`.

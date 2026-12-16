@@ -1,4 +1,4 @@
-name: Build Windows Package
+name: Build SAMO Factory Tools for Windows
 
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
           }
           $version = "$tag.$count"
           $version = $version -replace '[^0-9A-Za-z._-]', '-'
-          $appName = "samo-factory-tool-$version"
+          $appName = "samo-factory-tools-$version"
           "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "APP_NAME=$appName" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
